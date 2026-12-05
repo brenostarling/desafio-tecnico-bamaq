@@ -1,0 +1,13 @@
+{
+  "name": "desafio-tecnico-bamaq",
+  "version": "0.0.1",
+  "description": "Desafio técnico Bamaq",
+  "author": "Breno Starling",
+  "private": true,
+  "license": "UNLICENSED",
+  "packageManager": "yarn@4.19.0",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ]
+}
