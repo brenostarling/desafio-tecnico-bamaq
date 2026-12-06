@@ -239,4 +239,37 @@ export class TransactionRepository {
 
     return result.count === 1;
   }
+
+  async markRecoveryExhausted(
+    transactionId: string,
+    status: 'PENDING' | 'PROCESSING',
+  ): Promise<boolean> {
+    const result = await this.prisma.transaction.updateMany({
+      where: {
+        id: transactionId,
+        status,
+        attempts: {
+          lt: 3,
+        },
+        recoveryAttempts: {
+          gte: 2,
+        },
+        ...(status === 'PROCESSING'
+          ? {
+              processingExpiresAt: {
+                lte: new Date(),
+              },
+            }
+          : {}),
+      },
+      data: {
+        status: 'FAILED',
+        processingToken: null,
+        processingExpiresAt: null,
+        lastError: 'Maximum recovery attempts exceeded',
+      },
+    });
+
+    return result.count === 1;
+  }
 }

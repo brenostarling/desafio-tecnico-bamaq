@@ -258,9 +258,17 @@ export class TransactionRecoveryService {
     const reserved = await this.repository.reserveRecovery(transactionId, status);
 
     if (!reserved) {
-      this.logger.warn(
-        `Recovery not reserved for ${transactionId}: limit reached or state changed`,
-      );
+      const exhausted = await this.repository.markRecoveryExhausted(transactionId, status);
+
+      if (exhausted) {
+        this.logger.error(
+          `Transaction ${transactionId} marked FAILED: recovery attempts exhausted`,
+        );
+      } else {
+        this.logger.warn(
+          `Recovery not reserved for ${transactionId}: state changed or recovery unavailable`,
+        );
+      }
 
       return false;
     }

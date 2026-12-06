@@ -428,4 +428,58 @@ describe('TransactionRepository', () => {
       });
     });
   });
+
+  describe('markRecoveryExhausted', () => {
+    it('should mark an exhausted pending transaction as FAILED', async () => {
+      transactionUpdateMany.mockResolvedValue({ count: 1 });
+
+      const result = await repository.markRecoveryExhausted(transactionId, 'PENDING');
+
+      expect(result).toBe(true);
+
+      expect(transactionUpdateMany).toHaveBeenCalledWith({
+        where: {
+          id: transactionId,
+          status: 'PENDING',
+          attempts: { lt: 3 },
+          recoveryAttempts: { gte: 2 },
+        },
+        data: {
+          status: 'FAILED',
+          processingToken: null,
+          processingExpiresAt: null,
+          lastError: 'Maximum recovery attempts exceeded',
+        },
+      });
+    });
+
+    it('should require an expired lease for PROCESSING', async () => {
+      transactionUpdateMany.mockResolvedValue({ count: 1 });
+
+      await repository.markRecoveryExhausted(transactionId, 'PROCESSING');
+
+      expect(transactionUpdateMany).toHaveBeenCalledWith({
+        where: {
+          id: transactionId,
+          status: 'PROCESSING',
+          attempts: { lt: 3 },
+          recoveryAttempts: { gte: 2 },
+          processingExpiresAt: {
+            lte: expect.any(Date),
+          },
+        },
+        data: expect.objectContaining({
+          status: 'FAILED',
+        }),
+      });
+    });
+
+    it('should refuse to fail a transaction that no longer matches', async () => {
+      transactionUpdateMany.mockResolvedValue({ count: 0 });
+
+      const result = await repository.markRecoveryExhausted(transactionId, 'PENDING');
+
+      expect(result).toBe(false);
+    });
+  });
 });

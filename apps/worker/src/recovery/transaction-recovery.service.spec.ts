@@ -19,6 +19,7 @@ describe('TransactionRecoveryService', () => {
     findExpiredProcessing: vi.fn(),
     findPendingForRecovery: vi.fn(),
     reserveRecovery: vi.fn(),
+    markRecoveryExhausted: vi.fn(),
   };
 
   const prismaMock = {
@@ -49,6 +50,7 @@ describe('TransactionRecoveryService', () => {
     repositoryMock.findExpiredProcessing.mockResolvedValue([expiredTransaction]);
     repositoryMock.findPendingForRecovery.mockResolvedValue([]);
     repositoryMock.reserveRecovery.mockResolvedValue(true);
+    repositoryMock.markRecoveryExhausted.mockResolvedValue(false);
 
     prismaMock.transaction.updateMany.mockResolvedValue({
       count: 1,
@@ -283,5 +285,32 @@ describe('TransactionRecoveryService', () => {
     expect(repositoryMock.reserveRecovery).toHaveBeenCalledWith(transactionId, 'PENDING');
 
     expect(jobMock.retry).toHaveBeenCalledWith('failed');
+  });
+
+  it('should mark recovery exhausted when a new reservation is denied', async () => {
+    repositoryMock.findExpiredProcessing.mockResolvedValue([]);
+
+    repositoryMock.findPendingForRecovery.mockResolvedValue([
+      {
+        id: transactionId,
+        attempts: 1,
+      },
+    ]);
+
+    prismaMock.transaction.findUnique.mockResolvedValue({
+      status: 'PENDING',
+      attempts: 1,
+    });
+
+    jobMock.getState.mockResolvedValue('failed');
+
+    repositoryMock.reserveRecovery.mockResolvedValue(false);
+    repositoryMock.markRecoveryExhausted.mockResolvedValue(true);
+
+    await service.recoverExpiredTransactions();
+
+    expect(repositoryMock.markRecoveryExhausted).toHaveBeenCalledWith(transactionId, 'PENDING');
+
+    expect(jobMock.retry).not.toHaveBeenCalled();
   });
 });
