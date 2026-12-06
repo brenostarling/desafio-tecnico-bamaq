@@ -1,6 +1,16 @@
 import { useState, type FormEvent } from 'react';
 import axios from 'axios';
 
+import { Button } from '@/components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { transactionsService } from '../services/transactions.service';
 import type { CreateTransactionResponse } from '../types/transaction';
 
@@ -59,46 +69,55 @@ export function CreateTransactionForm({ onCreated }: CreateTransactionFormProps)
   }
 
   return (
-    <section>
-      <h2>Nova transação</h2>
+    <Card>
+      <CardHeader>
+        <CardTitle>Nova transação</CardTitle>
+        <CardDescription>Crie uma transação informando cliente e valor.</CardDescription>
+      </CardHeader>
 
-      <form onSubmit={handleSubmit} noValidate>
-        <div>
-          <label htmlFor="customerId">Identificador do cliente</label>
+      <CardContent>
+        <form onSubmit={handleSubmit} noValidate className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="customerId">Identificador do cliente</Label>
 
-          <input
-            id="customerId"
-            type="text"
-            value={customerId}
-            onChange={(event) => setCustomerId(event.target.value)}
-            placeholder="Ex.: customer-123"
-            disabled={isSubmitting}
-            required
-          />
-        </div>
+            <Input
+              id="customerId"
+              type="text"
+              value={customerId}
+              onChange={(event) => setCustomerId(event.target.value)}
+              placeholder="Ex.: customer-123"
+              disabled={isSubmitting}
+              required
+            />
+          </div>
 
-        <div>
-          <label htmlFor="value">Valor da transação</label>
+          <div className="space-y-2">
+            <Label htmlFor="value">Valor da transação</Label>
 
-          <input
-            id="value"
-            type="number"
-            min="0.01"
-            step="0.01"
-            value={value}
-            onChange={(event) => setValue(event.target.value)}
-            placeholder="1500.00"
-            disabled={isSubmitting}
-            required
-          />
-        </div>
+            <Input
+              id="value"
+              type="number"
+              min="0.01"
+              step="0.01"
+              value={value}
+              onChange={(event) => setValue(event.target.value)}
+              placeholder="1500.00"
+              disabled={isSubmitting}
+              required
+            />
+          </div>
 
-        {error && <p role="alert">{error}</p>}
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          )}
 
-        <button type="submit" disabled={isSubmitting}>
-          {isSubmitting ? 'Enviando...' : 'Criar transação'}
-        </button>
-      </form>
-    </section>
+          <Button type="submit" disabled={isSubmitting} className="w-full" size="lg">
+            {isSubmitting ? 'Enviando...' : 'Criar transação'}
+          </Button>
+        </form>
+      </CardContent>
+    </Card>
   );
 }

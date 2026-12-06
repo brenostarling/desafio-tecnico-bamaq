@@ -1,11 +1,17 @@
 import { useState, type FormEvent } from 'react';
 
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+
 interface TransactionLookupProps {
   onLookup: (id: string) => void;
+  transactionId?: string;
 }
 
-export function TransactionLookup({ onLookup }: TransactionLookupProps) {
-  const [id, setId] = useState('');
+export function TransactionLookup({ onLookup, transactionId }: TransactionLookupProps) {
+  const [id, setId] = useState(transactionId ?? '');
   const [error, setError] = useState<string | null>(null);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -23,27 +29,38 @@ export function TransactionLookup({ onLookup }: TransactionLookupProps) {
   }
 
   return (
-    <section>
-      <h2>Consultar transação</h2>
+    <Card>
+      <CardHeader>
+        <CardTitle>Consultar transação</CardTitle>
+        <CardDescription>Busque uma transação existente pelo identificador.</CardDescription>
+      </CardHeader>
 
-      <form onSubmit={handleSubmit} noValidate>
-        <div>
-          <label htmlFor="transactionId">Identificador da transação</label>
+      <CardContent>
+        <form onSubmit={handleSubmit} noValidate className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="transactionId">Identificador da transação</Label>
 
-          <input
-            id="transactionId"
-            type="text"
-            value={id}
-            onChange={(event) => setId(event.target.value)}
-            placeholder="Informe o UUID da transação"
-            required
-          />
-        </div>
+            <Input
+              id="transactionId"
+              type="text"
+              value={id}
+              onChange={(event) => setId(event.target.value)}
+              placeholder="Informe o UUID da transação"
+              required
+            />
+          </div>
 
-        {error && <p role="alert">{error}</p>}
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          )}
 
-        <button type="submit">Consultar transação</button>
-      </form>
-    </section>
+          <Button type="submit" variant="secondary" className="w-full" size="lg">
+            Consultar transação
+          </Button>
+        </form>
+      </CardContent>
+    </Card>
   );
 }
