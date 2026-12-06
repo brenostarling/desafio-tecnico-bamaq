@@ -51,7 +51,7 @@ A API e o Worker são aplicações independentes e podem ser executados separada
 
 ### Diagrama de arquitetura
 
-![Diagrama de arquitetura](architecture.drawio.png)
+![Diagrama de arquitetura](docs/architecture.drawio.png)
 
 O fluxo principal funciona da seguinte forma:
 
