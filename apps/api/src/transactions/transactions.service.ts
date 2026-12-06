@@ -1,22 +1,13 @@
-
-import {
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { TransactionsRepository } from './transactions.repository.js';
 import { CreateTransactionDto } from './dto/create-transaction.dto.js';
 
 @Injectable()
 export class TransactionsService {
-  constructor(
-    private readonly repository: TransactionsRepository,
-  ) {}
+  constructor(private readonly repository: TransactionsRepository) {}
 
   async create(dto: CreateTransactionDto) {
-    const transaction = await this.repository.create(
-      dto.customer_id,
-      dto.value.toString(),
-    );
+    const transaction = await this.repository.create(dto.customer_id, dto.value.toString());
 
     return {
       id: transaction.id,

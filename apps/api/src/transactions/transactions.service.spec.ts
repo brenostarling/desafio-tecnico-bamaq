@@ -1,4 +1,3 @@
-
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NotFoundException } from '@nestjs/common';
 import { TransactionsService } from './transactions.service.js';
@@ -15,9 +14,7 @@ describe('TransactionsService', () => {
   beforeEach(() => {
     vi.resetAllMocks();
 
-    service = new TransactionsService(
-      repositoryMock as unknown as TransactionsRepository,
-    );
+    service = new TransactionsService(repositoryMock as unknown as TransactionsRepository);
   });
 
   describe('create', () => {
@@ -34,10 +31,7 @@ describe('TransactionsService', () => {
         value: 1500,
       });
 
-      expect(repositoryMock.create).toHaveBeenCalledWith(
-        '123',
-        '1500',
-      );
+      expect(repositoryMock.create).toHaveBeenCalledWith('123', '1500');
 
       expect(result).toEqual({
         id: transactionId,
@@ -61,9 +55,7 @@ describe('TransactionsService', () => {
 
       const result = await service.findById(transactionId);
 
-      expect(repositoryMock.findById).toHaveBeenCalledWith(
-        transactionId,
-      );
+      expect(repositoryMock.findById).toHaveBeenCalledWith(transactionId);
 
       expect(result).toEqual({
         id: transactionId,
@@ -76,9 +68,9 @@ describe('TransactionsService', () => {
     it('should throw NotFoundException when transaction does not exist', async () => {
       repositoryMock.findById.mockResolvedValue(null);
 
-      await expect(
-        service.findById('550e8400-e29b-41d4-a716-446655440000'),
-      ).rejects.toThrow(NotFoundException);
+      await expect(service.findById('550e8400-e29b-41d4-a716-446655440000')).rejects.toThrow(
+        NotFoundException,
+      );
     });
   });
 });

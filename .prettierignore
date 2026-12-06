@@ -1,0 +1,26 @@
+
+# Dependencies
+node_modules/
+**/node_modules/
+.yarn/
+
+# Build
+dist/
+**/dist/
+coverage/
+**/coverage/
+
+# Prisma generated files
+apps/api/src/generated/
+apps/api/prisma/migrations/
+
+# Lockfiles
+yarn.lock
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Git
+.git/

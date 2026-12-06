@@ -1,4 +1,3 @@
-
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TransactionsRepository } from './transactions.repository.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -35,9 +34,7 @@ describe('TransactionsRepository', () => {
       },
     );
 
-    repository = new TransactionsRepository(
-      prismaMock as unknown as PrismaService,
-    );
+    repository = new TransactionsRepository(prismaMock as unknown as PrismaService);
   });
 
   it('should create a transaction and an outbox event atomically', async () => {
@@ -79,11 +76,9 @@ describe('TransactionsRepository', () => {
 
     expect(result.status).toBe('PENDING');
 
-    const createdTransactionId =
-      transactionCreate.mock.calls[0][0].data.id;
+    const createdTransactionId = transactionCreate.mock.calls[0][0].data.id;
 
-    const outboxTransactionId =
-      outboxCreate.mock.calls[0][0].data.transactionId;
+    const outboxTransactionId = outboxCreate.mock.calls[0][0].data.transactionId;
 
     expect(createdTransactionId).toBe(outboxTransactionId);
   });
@@ -94,13 +89,9 @@ describe('TransactionsRepository', () => {
       status: 'PENDING',
     });
 
-    outboxCreate.mockRejectedValue(
-      new Error('Outbox insertion failed'),
-    );
+    outboxCreate.mockRejectedValue(new Error('Outbox insertion failed'));
 
-    await expect(
-      repository.create('123', '1500'),
-    ).rejects.toThrow('Outbox insertion failed');
+    await expect(repository.create('123', '1500')).rejects.toThrow('Outbox insertion failed');
   });
 
   it('should find a transaction by ID', async () => {

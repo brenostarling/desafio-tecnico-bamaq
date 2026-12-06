@@ -1,4 +1,3 @@
-
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { describe, expect, it } from 'vitest';
@@ -13,7 +12,7 @@ describe('CreateTransactionDto', () => {
   it('should accept valid transaction data', async () => {
     const errors = await validateInput({
       customer_id: '123',
-      value: 1500.00,
+      value: 1500.0,
     });
 
     expect(errors).toHaveLength(0);
