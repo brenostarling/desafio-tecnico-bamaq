@@ -5,6 +5,7 @@ import { TransactionsModule } from './transactions/transactions.module.js';
 import { RiskAnalysisModule } from './risk-analysis/risk-analysis.module.js';
 import { QueueModule } from './queue/queue.module.js';
 import { RecoveryModule } from './recovery/recovery.module.js';
+import { ProcessorsModule } from './processors/processors.module.js';
 
 @Module({
   imports: [
@@ -17,6 +18,7 @@ import { RecoveryModule } from './recovery/recovery.module.js';
     RiskAnalysisModule,
     QueueModule,
     RecoveryModule,
+    ProcessorsModule,
   ],
 })
 export class AppModule {}
