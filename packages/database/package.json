@@ -17,7 +17,10 @@
     "db:validate": "prisma validate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
-    "db:status": "prisma migrate status"
+    "db:status": "prisma migrate status",
+    "db:test:status": "prisma migrate status --config prisma.integration.config.ts",
+    "db:test:deploy": "prisma migrate deploy --config prisma.integration.config.ts",
+    "db:test:validate": "prisma validate --config prisma.integration.config.ts"
   },
   "dependencies": {
     "@prisma/adapter-mariadb": "7.10.1",
