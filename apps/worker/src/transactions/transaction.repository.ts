@@ -183,4 +183,60 @@ export class TransactionRepository {
       take: Math.max(1, Math.min(limit, 100)),
     });
   }
+
+  async findPendingForRecovery(limit = 50) {
+    const cutoff = new Date(Date.now() - 30_000);
+
+    return this.prisma.transaction.findMany({
+      where: {
+        status: 'PENDING',
+        updatedAt: {
+          lte: cutoff,
+        },
+        outboxEvents: {
+          some: {
+            status: 'PUBLISHED',
+            eventType: 'TransactionCreated',
+          },
+        },
+      },
+      select: {
+        id: true,
+        attempts: true,
+      },
+      orderBy: {
+        updatedAt: 'asc',
+      },
+      take: Math.max(1, Math.min(limit, 100)),
+    });
+  }
+
+  async reserveRecovery(transactionId: string, status: 'PENDING' | 'PROCESSING'): Promise<boolean> {
+    const result = await this.prisma.transaction.updateMany({
+      where: {
+        id: transactionId,
+        status,
+        attempts: {
+          lt: 3,
+        },
+        recoveryAttempts: {
+          lt: 2,
+        },
+        ...(status === 'PROCESSING'
+          ? {
+              processingExpiresAt: {
+                lte: new Date(),
+              },
+            }
+          : {}),
+      },
+      data: {
+        recoveryAttempts: {
+          increment: 1,
+        },
+      },
+    });
+
+    return result.count === 1;
+  }
 }

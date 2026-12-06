@@ -30,6 +30,7 @@ model Transaction {
   processingToken     String?   @db.VarChar(36)
   processingExpiresAt DateTime?
   attempts            Int       @default(0)
+  recoveryAttempts    Int       @default(0)
   lastError           String?   @db.Text
 
   createdAt DateTime @default(now())

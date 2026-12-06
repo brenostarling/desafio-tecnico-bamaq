@@ -17,11 +17,14 @@ describe('TransactionRecoveryService', () => {
 
   const repositoryMock = {
     findExpiredProcessing: vi.fn(),
+    findPendingForRecovery: vi.fn(),
+    reserveRecovery: vi.fn(),
   };
 
   const prismaMock = {
     transaction: {
       updateMany: vi.fn(),
+      findUnique: vi.fn(),
     },
     outboxEvent: {
       findFirst: vi.fn(),
@@ -44,6 +47,8 @@ describe('TransactionRecoveryService', () => {
     vi.clearAllMocks();
 
     repositoryMock.findExpiredProcessing.mockResolvedValue([expiredTransaction]);
+    repositoryMock.findPendingForRecovery.mockResolvedValue([]);
+    repositoryMock.reserveRecovery.mockResolvedValue(true);
 
     prismaMock.transaction.updateMany.mockResolvedValue({
       count: 1,
@@ -177,5 +182,106 @@ describe('TransactionRecoveryService', () => {
 
     expect(queueMock.add).not.toHaveBeenCalled();
     expect(jobMock.retry).not.toHaveBeenCalled();
+  });
+
+  it('should recover a failed job for a pending transaction', async () => {
+    repositoryMock.findExpiredProcessing.mockResolvedValue([]);
+
+    repositoryMock.findPendingForRecovery.mockResolvedValue([
+      {
+        id: transactionId,
+        attempts: 1,
+      },
+    ]);
+
+    prismaMock.transaction.findUnique.mockResolvedValue({
+      status: 'PENDING',
+      attempts: 1,
+    });
+
+    jobMock.getState.mockResolvedValue('failed');
+
+    await service.recoverExpiredTransactions();
+
+    expect(jobMock.retry).toHaveBeenCalledWith('failed');
+    expect(queueMock.add).not.toHaveBeenCalled();
+  });
+
+  it('should mark a pending transaction as FAILED after 3 attempts', async () => {
+    repositoryMock.findExpiredProcessing.mockResolvedValue([]);
+
+    repositoryMock.findPendingForRecovery.mockResolvedValue([
+      {
+        id: transactionId,
+        attempts: 3,
+      },
+    ]);
+
+    await service.recoverExpiredTransactions();
+
+    expect(prismaMock.transaction.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: transactionId,
+        status: 'PENDING',
+        attempts: {
+          gte: 3,
+        },
+      },
+      data: {
+        status: 'FAILED',
+        lastError: 'Maximum processing attempts exceeded',
+      },
+    });
+
+    expect(jobMock.retry).not.toHaveBeenCalled();
+  });
+
+  it('should not retry when recovery reservation is denied', async () => {
+    repositoryMock.findExpiredProcessing.mockResolvedValue([]);
+
+    repositoryMock.findPendingForRecovery.mockResolvedValue([
+      {
+        id: transactionId,
+        attempts: 1,
+      },
+    ]);
+
+    prismaMock.transaction.findUnique.mockResolvedValue({
+      status: 'PENDING',
+      attempts: 1,
+    });
+
+    jobMock.getState.mockResolvedValue('failed');
+    repositoryMock.reserveRecovery.mockResolvedValue(false);
+
+    await service.recoverExpiredTransactions();
+
+    expect(repositoryMock.reserveRecovery).toHaveBeenCalledWith(transactionId, 'PENDING');
+
+    expect(jobMock.retry).not.toHaveBeenCalled();
+  });
+
+  it('should reserve recovery before retrying a failed job', async () => {
+    repositoryMock.findExpiredProcessing.mockResolvedValue([]);
+
+    repositoryMock.findPendingForRecovery.mockResolvedValue([
+      {
+        id: transactionId,
+        attempts: 1,
+      },
+    ]);
+
+    prismaMock.transaction.findUnique.mockResolvedValue({
+      status: 'PENDING',
+      attempts: 1,
+    });
+
+    jobMock.getState.mockResolvedValue('failed');
+
+    await service.recoverExpiredTransactions();
+
+    expect(repositoryMock.reserveRecovery).toHaveBeenCalledWith(transactionId, 'PENDING');
+
+    expect(jobMock.retry).toHaveBeenCalledWith('failed');
   });
 });
