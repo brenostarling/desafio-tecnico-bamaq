@@ -47,3 +47,9 @@ logs/
 # Temporary files
 *.tmp
 *.temp
+
+# Prisma Client gerado
+packages/database/src/generated/
+
+# Build do pacote
+packages/database/dist/
