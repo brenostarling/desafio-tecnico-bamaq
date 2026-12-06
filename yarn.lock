@@ -89,6 +89,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@bamaq/api@workspace:apps/api"
   dependencies:
+    "@bamaq/database": "workspace:*"
     "@nestjs/bullmq": "npm:^12.0.2"
     "@nestjs/cli": "npm:^12.0.0"
     "@nestjs/common": "npm:^12.0.1"
@@ -114,6 +115,56 @@ __metadata:
     oxlint: "npm:^1.58.0"
     oxlint-tsgolint: "npm:^7.0.2001"
     prisma: "npm:7"
+    reflect-metadata: "npm:^0.2.2"
+    rxjs: "npm:^7.8.1"
+    source-map-support: "npm:^0.5.21"
+    supertest: "npm:^7.0.0"
+    typescript: "npm:^6.0.2"
+    vite: "npm:^8.0.0"
+    vitest: "npm:^4.1.2"
+  languageName: unknown
+  linkType: soft
+
+"@bamaq/database@workspace:*, @bamaq/database@workspace:packages/database":
+  version: 0.0.0-use.local
+  resolution: "@bamaq/database@workspace:packages/database"
+  dependencies:
+    "@prisma/adapter-mariadb": "npm:7.10.1"
+    "@prisma/client": "npm:7.10.1"
+    "@types/node": "npm:^24.0.0"
+    dotenv: "npm:^18.0.10"
+    mariadb: "npm:^3.5.5"
+    prisma: "npm:7.10.1"
+    typescript: "npm:^6.0.2"
+  languageName: unknown
+  linkType: soft
+
+"@bamaq/worker@workspace:apps/worker":
+  version: 0.0.0-use.local
+  resolution: "@bamaq/worker@workspace:apps/worker"
+  dependencies:
+    "@bamaq/database": "workspace:*"
+    "@nestjs/bullmq": "npm:^12.0.2"
+    "@nestjs/cli": "npm:^12.0.0"
+    "@nestjs/common": "npm:^12.0.1"
+    "@nestjs/config": "npm:^12.1.1"
+    "@nestjs/core": "npm:^12.0.1"
+    "@nestjs/mau": "npm:^0.2.6"
+    "@nestjs/platform-express": "npm:^12.0.1"
+    "@nestjs/schematics": "npm:^12.0.0"
+    "@nestjs/testing": "npm:^12.0.1"
+    "@prisma/adapter-mariadb": "npm:7"
+    "@prisma/client": "npm:7"
+    "@types/express": "npm:^5.0.0"
+    "@types/node": "npm:^24.0.0"
+    "@types/supertest": "npm:^7.0.0"
+    "@vitest/coverage-v8": "npm:^4.1.2"
+    bullmq: "npm:^6.7.12"
+    dotenv: "npm:^18.0.10"
+    ioredis: "npm:^6.1.1"
+    mariadb: "npm:^3.5.5"
+    oxlint: "npm:^1.58.0"
+    oxlint-tsgolint: "npm:^7.0.2001"
     reflect-metadata: "npm:^0.2.2"
     rxjs: "npm:^7.8.1"
     source-map-support: "npm:^0.5.21"
@@ -958,7 +1009,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@prisma/adapter-mariadb@npm:7":
+"@prisma/adapter-mariadb@npm:7, @prisma/adapter-mariadb@npm:7.10.1":
   version: 7.10.1
   resolution: "@prisma/adapter-mariadb@npm:7.10.1"
   dependencies:
@@ -975,7 +1026,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@prisma/client@npm:7":
+"@prisma/client@npm:7, @prisma/client@npm:7.10.1":
   version: 7.10.1
   resolution: "@prisma/client@npm:7.10.1"
   dependencies:
@@ -4559,7 +4610,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"prisma@npm:7":
+"prisma@npm:7, prisma@npm:7.10.1":
   version: 7.10.1
   resolution: "prisma@npm:7.10.1"
   dependencies:
