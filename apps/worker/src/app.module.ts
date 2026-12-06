@@ -4,6 +4,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
 import { TransactionsModule } from './transactions/transactions.module.js';
 import { RiskAnalysisModule } from './risk-analysis/risk-analysis.module.js';
 import { QueueModule } from './queue/queue.module.js';
+import { RecoveryModule } from './recovery/recovery.module.js';
 
 @Module({
   imports: [
@@ -15,6 +16,7 @@ import { QueueModule } from './queue/queue.module.js';
     TransactionsModule,
     RiskAnalysisModule,
     QueueModule,
+    RecoveryModule,
   ],
 })
 export class AppModule {}

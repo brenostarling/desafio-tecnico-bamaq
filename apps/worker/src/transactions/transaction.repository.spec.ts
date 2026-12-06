@@ -8,6 +8,7 @@ describe('TransactionRepository', () => {
   const transactionUpdate = vi.fn();
   const transactionUpdateMany = vi.fn();
   const queryRaw = vi.fn();
+  const transactionFindMany = vi.fn();
 
   const tx = {
     $queryRaw: queryRaw,
@@ -20,6 +21,7 @@ describe('TransactionRepository', () => {
     $transaction: vi.fn(async (callback: (client: typeof tx) => Promise<unknown>) => callback(tx)),
     transaction: {
       updateMany: transactionUpdateMany,
+      findMany: transactionFindMany,
     },
   };
 
@@ -388,6 +390,42 @@ describe('TransactionRepository', () => {
           }),
         }),
       );
+    });
+  });
+
+  describe('findExpiredProcessing', () => {
+    it('should find expired processing transactions', async () => {
+      const expiredTransactions = [
+        {
+          id: 'transaction-123',
+          attempts: 1,
+          processingExpiresAt: new Date(Date.now() - 60_000),
+        },
+      ];
+
+      vi.mocked(prismaMock.transaction.findMany).mockResolvedValue(expiredTransactions);
+
+      const result = await repository.findExpiredProcessing();
+
+      expect(result).toEqual(expiredTransactions);
+
+      expect(prismaMock.transaction.findMany).toHaveBeenCalledWith({
+        where: {
+          status: 'PROCESSING',
+          processingExpiresAt: {
+            lte: expect.any(Date),
+          },
+        },
+        select: {
+          id: true,
+          attempts: true,
+          processingExpiresAt: true,
+        },
+        orderBy: {
+          processingExpiresAt: 'asc',
+        },
+        take: 50,
+      });
     });
   });
 });

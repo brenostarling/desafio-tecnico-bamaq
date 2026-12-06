@@ -161,4 +161,26 @@ export class TransactionRepository {
 
     return result.count === 1;
   }
+
+  async findExpiredProcessing(limit = 50) {
+    const now = new Date();
+
+    return this.prisma.transaction.findMany({
+      where: {
+        status: 'PROCESSING',
+        processingExpiresAt: {
+          lte: now,
+        },
+      },
+      select: {
+        id: true,
+        attempts: true,
+        processingExpiresAt: true,
+      },
+      orderBy: {
+        processingExpiresAt: 'asc',
+      },
+      take: Math.max(1, Math.min(limit, 100)),
+    });
+  }
 }
