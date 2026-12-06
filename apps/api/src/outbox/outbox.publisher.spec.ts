@@ -49,13 +49,18 @@ describe('OutboxPublisher', () => {
     expect(queueMock.add).toHaveBeenCalledWith(
       'process-transaction',
       {
-        eventId,
+        eventId: 'event-123',
         transactionId: 'transaction-123',
         eventType: 'TransactionCreated',
         eventVersion: 1,
       },
       {
-        jobId: eventId,
+        jobId: 'event-123',
+        attempts: 3,
+        backoff: {
+          type: 'exponential',
+          delay: 5_000,
+        },
         removeOnComplete: false,
         removeOnFail: false,
       },

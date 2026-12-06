@@ -31,98 +31,13 @@ describe('TransactionRepository', () => {
     repository = new TransactionRepository(prismaMock as unknown as PrismaService);
   });
 
-  describe('releaseForRetry', () => {
-    it('should release a transaction for retry', async () => {
-      transactionUpdateMany.mockResolvedValue({ count: 1 });
-
-      const result = await repository.releaseForRetry(
-        transactionId,
-        'valid-token',
-        'Temporary service failure',
-      );
-
-      expect(result).toBe(true);
-
-      expect(transactionUpdateMany).toHaveBeenCalledWith({
-        where: {
-          id: transactionId,
-          status: 'PROCESSING',
-          processingToken: 'valid-token',
-          processingExpiresAt: {
-            gt: expect.any(Date),
-          },
-        },
-        data: {
-          status: 'PENDING',
-          processingToken: null,
-          processingExpiresAt: null,
-          lastError: 'Temporary service failure',
-        },
-      });
-    });
-
-    it('should refuse to release a stale reservation', async () => {
-      transactionUpdateMany.mockResolvedValue({ count: 0 });
-
-      const result = await repository.releaseForRetry(
-        transactionId,
-        'stale-token',
-        'Temporary failure',
-      );
-
-      expect(result).toBe(false);
-    });
-  });
-
-  describe('markAsFailed', () => {
-    it('should mark a transaction as FAILED', async () => {
-      transactionUpdateMany.mockResolvedValue({ count: 1 });
-
-      const result = await repository.markAsFailed(
-        transactionId,
-        'valid-token',
-        'Retry limit exceeded',
-      );
-
-      expect(result).toBe(true);
-
-      expect(transactionUpdateMany).toHaveBeenCalledWith({
-        where: {
-          id: transactionId,
-          status: 'PROCESSING',
-          processingToken: 'valid-token',
-          processingExpiresAt: {
-            gt: expect.any(Date),
-          },
-        },
-        data: {
-          status: 'FAILED',
-          processingToken: null,
-          processingExpiresAt: null,
-          lastError: 'Retry limit exceeded',
-        },
-      });
-    });
-
-    it('should refuse to fail a stale reservation', async () => {
-      transactionUpdateMany.mockResolvedValue({ count: 0 });
-
-      const result = await repository.markAsFailed(
-        transactionId,
-        'stale-token',
-        'Retry limit exceeded',
-      );
-
-      expect(result).toBe(false);
-    });
-  });
-
   describe('claimForProcessing', () => {
     it('should claim a pending transaction', async () => {
       queryRaw.mockResolvedValue([
         {
           id: transactionId,
           status: 'PENDING',
+          attempts: 0,
           processingToken: null,
           processingExpiresAt: null,
         },
@@ -159,7 +74,25 @@ describe('TransactionRepository', () => {
         {
           id: transactionId,
           status: 'PROCESSING',
+          attempts: 1,
           processingToken: 'existing-token',
+          processingExpiresAt: new Date(Date.now() + 60_000),
+        },
+      ]);
+
+      const result = await repository.claimForProcessing(transactionId);
+
+      expect(result).toEqual({ outcome: 'BUSY' });
+      expect(transactionUpdate).not.toHaveBeenCalled();
+    });
+
+    it('should return BUSY when the final attempt has an active lease', async () => {
+      queryRaw.mockResolvedValue([
+        {
+          id: transactionId,
+          status: 'PROCESSING',
+          attempts: 3,
+          processingToken: 'active-token',
           processingExpiresAt: new Date(Date.now() + 60_000),
         },
       ]);
@@ -175,6 +108,7 @@ describe('TransactionRepository', () => {
         {
           id: transactionId,
           status: 'PROCESSING',
+          attempts: 1,
           processingToken: 'expired-token',
           processingExpiresAt: new Date(Date.now() - 60_000),
         },
@@ -192,6 +126,64 @@ describe('TransactionRepository', () => {
       }
     });
 
+    it('should mark a transaction as FAILED when attempts are exhausted', async () => {
+      queryRaw.mockResolvedValue([
+        {
+          id: transactionId,
+          status: 'PENDING',
+          attempts: 3,
+          processingToken: null,
+          processingExpiresAt: null,
+        },
+      ]);
+
+      transactionUpdate.mockResolvedValue({});
+
+      const result = await repository.claimForProcessing(transactionId);
+
+      expect(result).toEqual({ outcome: 'EXHAUSTED' });
+
+      expect(transactionUpdate).toHaveBeenCalledWith({
+        where: { id: transactionId },
+        data: {
+          status: 'FAILED',
+          processingToken: null,
+          processingExpiresAt: null,
+          lastError: 'Maximum processing attempts exceeded',
+        },
+      });
+
+      expect(prismaMock.$transaction).toHaveBeenCalledOnce();
+    });
+
+    it('should mark an expired third attempt as FAILED', async () => {
+      queryRaw.mockResolvedValue([
+        {
+          id: transactionId,
+          status: 'PROCESSING',
+          attempts: 3,
+          processingToken: 'expired-token',
+          processingExpiresAt: new Date(Date.now() - 60_000),
+        },
+      ]);
+
+      transactionUpdate.mockResolvedValue({});
+
+      const result = await repository.claimForProcessing(transactionId);
+
+      expect(result).toEqual({ outcome: 'EXHAUSTED' });
+
+      expect(transactionUpdate).toHaveBeenCalledWith({
+        where: { id: transactionId },
+        data: {
+          status: 'FAILED',
+          processingToken: null,
+          processingExpiresAt: null,
+          lastError: 'Maximum processing attempts exceeded',
+        },
+      });
+    });
+
     it.each(['APPROVED', 'REJECTED', 'FAILED'])(
       'should return FINISHED for %s transactions',
       async (status) => {
@@ -199,6 +191,7 @@ describe('TransactionRepository', () => {
           {
             id: transactionId,
             status,
+            attempts: 1,
             processingToken: null,
             processingExpiresAt: null,
           },
@@ -247,6 +240,22 @@ describe('TransactionRepository', () => {
       });
     });
 
+    it('should complete processing with REJECTED status', async () => {
+      transactionUpdateMany.mockResolvedValue({ count: 1 });
+
+      const result = await repository.completeProcessing(transactionId, 'valid-token', 'REJECTED');
+
+      expect(result).toBe(true);
+
+      expect(transactionUpdateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            status: 'REJECTED',
+          }),
+        }),
+      );
+    });
+
     it('should reject completion when no row matches the token and lease', async () => {
       transactionUpdateMany.mockResolvedValue({ count: 0 });
 
@@ -257,6 +266,128 @@ describe('TransactionRepository', () => {
       );
 
       expect(result).toBe(false);
+    });
+  });
+
+  describe('releaseForRetry', () => {
+    it('should release a transaction for retry', async () => {
+      transactionUpdateMany.mockResolvedValue({ count: 1 });
+
+      const result = await repository.releaseForRetry(
+        transactionId,
+        'valid-token',
+        'Temporary service failure',
+      );
+
+      expect(result).toBe(true);
+
+      expect(transactionUpdateMany).toHaveBeenCalledWith({
+        where: {
+          id: transactionId,
+          status: 'PROCESSING',
+          processingToken: 'valid-token',
+          processingExpiresAt: {
+            gt: expect.any(Date),
+          },
+        },
+        data: {
+          status: 'PENDING',
+          processingToken: null,
+          processingExpiresAt: null,
+          lastError: 'Temporary service failure',
+        },
+      });
+    });
+
+    it('should refuse to release a stale reservation', async () => {
+      transactionUpdateMany.mockResolvedValue({ count: 0 });
+
+      const result = await repository.releaseForRetry(
+        transactionId,
+        'stale-token',
+        'Temporary failure',
+      );
+
+      expect(result).toBe(false);
+    });
+
+    it('should truncate long error messages', async () => {
+      transactionUpdateMany.mockResolvedValue({ count: 1 });
+
+      const longError = 'X'.repeat(1500);
+
+      const result = await repository.releaseForRetry(transactionId, 'valid-token', longError);
+
+      expect(result).toBe(true);
+
+      expect(transactionUpdateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            lastError: 'X'.repeat(1000),
+          }),
+        }),
+      );
+    });
+  });
+
+  describe('markAsFailed', () => {
+    it('should mark a transaction as FAILED', async () => {
+      transactionUpdateMany.mockResolvedValue({ count: 1 });
+
+      const result = await repository.markAsFailed(
+        transactionId,
+        'valid-token',
+        'Retry limit exceeded',
+      );
+
+      expect(result).toBe(true);
+
+      expect(transactionUpdateMany).toHaveBeenCalledWith({
+        where: {
+          id: transactionId,
+          status: 'PROCESSING',
+          processingToken: 'valid-token',
+          processingExpiresAt: {
+            gt: expect.any(Date),
+          },
+        },
+        data: {
+          status: 'FAILED',
+          processingToken: null,
+          processingExpiresAt: null,
+          lastError: 'Retry limit exceeded',
+        },
+      });
+    });
+
+    it('should refuse to fail a stale reservation', async () => {
+      transactionUpdateMany.mockResolvedValue({ count: 0 });
+
+      const result = await repository.markAsFailed(
+        transactionId,
+        'stale-token',
+        'Retry limit exceeded',
+      );
+
+      expect(result).toBe(false);
+    });
+
+    it('should truncate long error messages', async () => {
+      transactionUpdateMany.mockResolvedValue({ count: 1 });
+
+      const longError = 'X'.repeat(1500);
+
+      const result = await repository.markAsFailed(transactionId, 'valid-token', longError);
+
+      expect(result).toBe(true);
+
+      expect(transactionUpdateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            lastError: 'X'.repeat(1000),
+          }),
+        }),
+      );
     });
   });
 });

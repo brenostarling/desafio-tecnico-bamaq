@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { TransactionsModule } from './transactions/transactions.module.js';
 import { RiskAnalysisModule } from './risk-analysis/risk-analysis.module.js';
+import { QueueModule } from './queue/queue.module.js';
 
 @Module({
   imports: [
@@ -13,6 +14,7 @@ import { RiskAnalysisModule } from './risk-analysis/risk-analysis.module.js';
     PrismaModule,
     TransactionsModule,
     RiskAnalysisModule,
+    QueueModule,
   ],
 })
 export class AppModule {}

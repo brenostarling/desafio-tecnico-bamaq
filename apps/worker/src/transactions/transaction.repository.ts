@@ -3,10 +3,12 @@ import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 const PROCESSING_LEASE_MS = 120_000;
+const MAX_PROCESSING_ATTEMPTS = 3;
 
 interface LockedTransaction {
   id: string;
   status: string;
+  attempts: number;
   processingToken: string | null;
   processingExpiresAt: Date | null;
 }
@@ -17,54 +19,12 @@ export type ClaimResult =
       token: string;
     }
   | {
-      outcome: 'BUSY' | 'FINISHED' | 'NOT_FOUND';
+      outcome: 'BUSY' | 'FINISHED' | 'NOT_FOUND' | 'EXHAUSTED';
     };
 
 @Injectable()
 export class TransactionRepository {
   constructor(private readonly prisma: PrismaService) {}
-
-  async releaseForRetry(transactionId: string, token: string, error: string): Promise<boolean> {
-    const result = await this.prisma.transaction.updateMany({
-      where: {
-        id: transactionId,
-        status: 'PROCESSING',
-        processingToken: token,
-        processingExpiresAt: {
-          gt: new Date(),
-        },
-      },
-      data: {
-        status: 'PENDING',
-        processingToken: null,
-        processingExpiresAt: null,
-        lastError: error.slice(0, 1000),
-      },
-    });
-
-    return result.count === 1;
-  }
-
-  async markAsFailed(transactionId: string, token: string, error: string): Promise<boolean> {
-    const result = await this.prisma.transaction.updateMany({
-      where: {
-        id: transactionId,
-        status: 'PROCESSING',
-        processingToken: token,
-        processingExpiresAt: {
-          gt: new Date(),
-        },
-      },
-      data: {
-        status: 'FAILED',
-        processingToken: null,
-        processingExpiresAt: null,
-        lastError: error.slice(0, 1000),
-      },
-    });
-
-    return result.count === 1;
-  }
 
   async claimForProcessing(transactionId: string): Promise<ClaimResult> {
     return this.prisma.$transaction(async (tx) => {
@@ -74,6 +34,7 @@ export class TransactionRepository {
         SELECT
           id,
           status,
+          attempts,
           processingToken,
           processingExpiresAt
         FROM \`Transaction\`
@@ -98,6 +59,20 @@ export class TransactionRepository {
         (!transaction.processingExpiresAt || transaction.processingExpiresAt > now)
       ) {
         return { outcome: 'BUSY' };
+      }
+
+      if (transaction.attempts >= MAX_PROCESSING_ATTEMPTS) {
+        await tx.transaction.update({
+          where: { id: transactionId },
+          data: {
+            status: 'FAILED',
+            processingToken: null,
+            processingExpiresAt: null,
+            lastError: 'Maximum processing attempts exceeded',
+          },
+        });
+
+        return { outcome: 'EXHAUSTED' };
       }
 
       const token = randomUUID();
@@ -139,6 +114,48 @@ export class TransactionRepository {
         processingToken: null,
         processingExpiresAt: null,
         lastError: null,
+      },
+    });
+
+    return result.count === 1;
+  }
+
+  async releaseForRetry(transactionId: string, token: string, error: string): Promise<boolean> {
+    const result = await this.prisma.transaction.updateMany({
+      where: {
+        id: transactionId,
+        status: 'PROCESSING',
+        processingToken: token,
+        processingExpiresAt: {
+          gt: new Date(),
+        },
+      },
+      data: {
+        status: 'PENDING',
+        processingToken: null,
+        processingExpiresAt: null,
+        lastError: error.slice(0, 1000),
+      },
+    });
+
+    return result.count === 1;
+  }
+
+  async markAsFailed(transactionId: string, token: string, error: string): Promise<boolean> {
+    const result = await this.prisma.transaction.updateMany({
+      where: {
+        id: transactionId,
+        status: 'PROCESSING',
+        processingToken: token,
+        processingExpiresAt: {
+          gt: new Date(),
+        },
+      },
+      data: {
+        status: 'FAILED',
+        processingToken: null,
+        processingExpiresAt: null,
+        lastError: error.slice(0, 1000),
       },
     });
 
