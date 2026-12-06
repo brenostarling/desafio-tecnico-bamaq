@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { PrismaModule } from './prisma/prisma.module.js';
+import { TransactionsModule } from './transactions/transactions.module.js';
 
 @Module({
   imports: [
@@ -9,6 +10,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
       envFilePath: '../../.env',
     }),
     PrismaModule,
+    TransactionsModule,
   ],
 })
 export class AppModule {}
