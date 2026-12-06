@@ -505,12 +505,35 @@ Essa separação permite que os dois componentes sejam executados e escalados de
 
 Foi utilizado polling em vez de WebSocket pela simplicidade da implementação e pelo escopo da aplicação.
 
+### Ordenação de eventos
+
+Atualmente, cada transação é processada de forma independente, utilizando seu identificador para controlar o processamento. Por isso, não existe necessidade de garantir uma ordem global entre as mensagens.
+
+Caso fossem implementados múltiplos eventos para uma mesma transação, seria necessário garantir que fossem processados na ordem correta, utilizando o identificador da transação e uma sequência de eventos.
+
+### Versionamento de eventos
+
+Atualmente, os eventos são utilizados apenas para iniciar o processamento das transações.
+
+Caso outros sistemas passassem a consumir esses eventos, seria interessante adicionar um campo de versão ao payload, permitindo evoluir sua estrutura sem quebrar a compatibilidade com os consumidores existentes.
+
+### Notificação de outros sistemas
+
+A notificação de outros sistemas sobre mudanças de status não foi implementada, pois é um requisito opcional na parte prática do desafio.
+
+Como evolução, o Worker poderia registrar eventos como `TransactionApproved`, `TransactionRejected` e `TransactionFailed` no Outbox, na mesma transação do banco que atualiza o status.
+
+Esses eventos seriam publicados posteriormente na mensageria, permitindo que outros sistemas fossem notificados sem precisar consultar diretamente o MySQL.
+
+Para garantir que cada sistema receba os eventos de forma independente, seria necessário definir uma estratégia de distribuição das mensagens, como filas específicas para cada consumidor.
+
 ## 14. Limitações conhecidas
 
 - A análise de risco é simulada, sem integração com um serviço externo real.
 - O processamento com múltiplas instâncias do Worker ainda não foi validado por testes de concorrência.
 - O replay manual está disponível apenas nos ambientes locais configurados, sem controle de acesso ou auditoria para produção.
 - Não foram implementados testes de carga, métricas ou tracing distribuído.
+- A publicação de eventos de mudança de status para sistemas externos não foi implementada.
 
 ## 15. Uso de Inteligência Artificial
 
