@@ -443,6 +443,9 @@ describe('TransactionRepository', () => {
           status: 'PENDING',
           attempts: { lt: 3 },
           recoveryAttempts: { gte: 2 },
+          updatedAt: {
+            lte: expect.any(Date),
+          },
         },
         data: {
           status: 'FAILED',
@@ -462,8 +465,15 @@ describe('TransactionRepository', () => {
         where: {
           id: transactionId,
           status: 'PROCESSING',
-          attempts: { lt: 3 },
-          recoveryAttempts: { gte: 2 },
+          attempts: {
+            lt: 3,
+          },
+          recoveryAttempts: {
+            gte: 2,
+          },
+          updatedAt: {
+            lte: expect.any(Date),
+          },
           processingExpiresAt: {
             lte: expect.any(Date),
           },

@@ -244,6 +244,9 @@ export class TransactionRepository {
     transactionId: string,
     status: 'PENDING' | 'PROCESSING',
   ): Promise<boolean> {
+    const now = new Date();
+    const recoveryCooldown = new Date(now.getTime() - 60_000);
+
     const result = await this.prisma.transaction.updateMany({
       where: {
         id: transactionId,
@@ -254,10 +257,13 @@ export class TransactionRepository {
         recoveryAttempts: {
           gte: 2,
         },
+        updatedAt: {
+          lte: recoveryCooldown,
+        },
         ...(status === 'PROCESSING'
           ? {
               processingExpiresAt: {
-                lte: new Date(),
+                lte: now,
               },
             }
           : {}),
