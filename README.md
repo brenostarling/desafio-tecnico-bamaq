@@ -49,6 +49,10 @@ A API e o Worker são aplicações independentes e podem ser executados separada
 
 ## 3. Arquitetura
 
+### Diagrama de arquitetura
+
+![Diagrama de arquitetura](architecture.drawio.png)
+
 O fluxo principal funciona da seguinte forma:
 
 1. O frontend envia uma solicitação para a API.
