@@ -24,6 +24,48 @@ export type ClaimResult =
 export class TransactionRepository {
   constructor(private readonly prisma: PrismaService) {}
 
+  async releaseForRetry(transactionId: string, token: string, error: string): Promise<boolean> {
+    const result = await this.prisma.transaction.updateMany({
+      where: {
+        id: transactionId,
+        status: 'PROCESSING',
+        processingToken: token,
+        processingExpiresAt: {
+          gt: new Date(),
+        },
+      },
+      data: {
+        status: 'PENDING',
+        processingToken: null,
+        processingExpiresAt: null,
+        lastError: error.slice(0, 1000),
+      },
+    });
+
+    return result.count === 1;
+  }
+
+  async markAsFailed(transactionId: string, token: string, error: string): Promise<boolean> {
+    const result = await this.prisma.transaction.updateMany({
+      where: {
+        id: transactionId,
+        status: 'PROCESSING',
+        processingToken: token,
+        processingExpiresAt: {
+          gt: new Date(),
+        },
+      },
+      data: {
+        status: 'FAILED',
+        processingToken: null,
+        processingExpiresAt: null,
+        lastError: error.slice(0, 1000),
+      },
+    });
+
+    return result.count === 1;
+  }
+
   async claimForProcessing(transactionId: string): Promise<ClaimResult> {
     return this.prisma.$transaction(async (tx) => {
       const now = new Date();

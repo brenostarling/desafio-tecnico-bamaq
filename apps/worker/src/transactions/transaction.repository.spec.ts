@@ -31,6 +31,92 @@ describe('TransactionRepository', () => {
     repository = new TransactionRepository(prismaMock as unknown as PrismaService);
   });
 
+  describe('releaseForRetry', () => {
+    it('should release a transaction for retry', async () => {
+      transactionUpdateMany.mockResolvedValue({ count: 1 });
+
+      const result = await repository.releaseForRetry(
+        transactionId,
+        'valid-token',
+        'Temporary service failure',
+      );
+
+      expect(result).toBe(true);
+
+      expect(transactionUpdateMany).toHaveBeenCalledWith({
+        where: {
+          id: transactionId,
+          status: 'PROCESSING',
+          processingToken: 'valid-token',
+          processingExpiresAt: {
+            gt: expect.any(Date),
+          },
+        },
+        data: {
+          status: 'PENDING',
+          processingToken: null,
+          processingExpiresAt: null,
+          lastError: 'Temporary service failure',
+        },
+      });
+    });
+
+    it('should refuse to release a stale reservation', async () => {
+      transactionUpdateMany.mockResolvedValue({ count: 0 });
+
+      const result = await repository.releaseForRetry(
+        transactionId,
+        'stale-token',
+        'Temporary failure',
+      );
+
+      expect(result).toBe(false);
+    });
+  });
+
+  describe('markAsFailed', () => {
+    it('should mark a transaction as FAILED', async () => {
+      transactionUpdateMany.mockResolvedValue({ count: 1 });
+
+      const result = await repository.markAsFailed(
+        transactionId,
+        'valid-token',
+        'Retry limit exceeded',
+      );
+
+      expect(result).toBe(true);
+
+      expect(transactionUpdateMany).toHaveBeenCalledWith({
+        where: {
+          id: transactionId,
+          status: 'PROCESSING',
+          processingToken: 'valid-token',
+          processingExpiresAt: {
+            gt: expect.any(Date),
+          },
+        },
+        data: {
+          status: 'FAILED',
+          processingToken: null,
+          processingExpiresAt: null,
+          lastError: 'Retry limit exceeded',
+        },
+      });
+    });
+
+    it('should refuse to fail a stale reservation', async () => {
+      transactionUpdateMany.mockResolvedValue({ count: 0 });
+
+      const result = await repository.markAsFailed(
+        transactionId,
+        'stale-token',
+        'Retry limit exceeded',
+      );
+
+      expect(result).toBe(false);
+    });
+  });
+
   describe('claimForProcessing', () => {
     it('should claim a pending transaction', async () => {
       queryRaw.mockResolvedValue([
