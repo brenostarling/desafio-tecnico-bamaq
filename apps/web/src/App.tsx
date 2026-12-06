@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
+import axios from 'axios';
 
 import { CreateTransactionForm } from './components/CreateTransactionForm';
+import { TransactionLookup } from './components/TransactionLookup';
 import { transactionsService } from './services/transactions.service';
+
 import type {
   CreateTransactionResponse,
   Transaction,
@@ -12,27 +15,48 @@ const POLLING_INTERVAL_MS = 2_000;
 
 const FINAL_STATUSES: TransactionStatus[] = ['APPROVED', 'REJECTED', 'FAILED'];
 
+interface SelectedTransaction {
+  id: string;
+  initialStatus?: TransactionStatus;
+}
+
 function App() {
-  const [createdTransaction, setCreatedTransaction] = useState<CreateTransactionResponse | null>(
-    null,
-  );
+  const [selectedTransaction, setSelectedTransaction] = useState<SelectedTransaction | null>(null);
 
   const [transaction, setTransaction] = useState<Transaction | null>(null);
+
+  const [isLoading, setIsLoading] = useState(false);
 
   const [error, setError] = useState<string | null>(null);
 
   function handleCreated(created: CreateTransactionResponse) {
     setTransaction(null);
     setError(null);
-    setCreatedTransaction(created);
+    setIsLoading(true);
+
+    setSelectedTransaction({
+      id: created.id,
+      initialStatus: created.status,
+    });
+  }
+
+  function handleLookup(id: string) {
+    setTransaction(null);
+    setError(null);
+    setIsLoading(true);
+
+    setSelectedTransaction({
+      id,
+    });
   }
 
   useEffect(() => {
-    if (!createdTransaction) {
+    if (!selectedTransaction) {
       return;
     }
 
-    const transactionId = createdTransaction.id;
+    const transactionId = selectedTransaction.id;
+
     let cancelled = false;
     let timeoutId: ReturnType<typeof setTimeout> | undefined;
 
@@ -44,15 +68,25 @@ function App() {
 
         setTransaction(result);
         setError(null);
+        setIsLoading(false);
 
         if (!FINAL_STATUSES.includes(result.status)) {
           timeoutId = setTimeout(refreshTransaction, POLLING_INTERVAL_MS);
         }
-      } catch {
+      } catch (error) {
         if (cancelled) return;
 
-        setError('Não foi possível atualizar o status.');
+        setIsLoading(false);
 
+        if (axios.isAxiosError(error) && error.response?.status === 404) {
+          setTransaction(null);
+          setError('Transação não encontrada.');
+          return;
+        }
+
+        setError('Não foi possível consultar a transação.');
+
+        // Continua tentando em caso de falha temporária.
         timeoutId = setTimeout(refreshTransaction, POLLING_INTERVAL_MS);
       }
     }
@@ -66,9 +100,9 @@ function App() {
         clearTimeout(timeoutId);
       }
     };
-  }, [createdTransaction]);
+  }, [selectedTransaction]);
 
-  const currentStatus = transaction?.status ?? createdTransaction?.status;
+  const currentStatus = transaction?.status ?? selectedTransaction?.initialStatus;
 
   const isProcessing = currentStatus === 'PENDING' || currentStatus === 'PROCESSING';
 
@@ -80,17 +114,23 @@ function App() {
 
       <CreateTransactionForm onCreated={handleCreated} />
 
-      {createdTransaction && (
+      <TransactionLookup onLookup={handleLookup} />
+
+      {selectedTransaction && (
         <section aria-live="polite">
-          <h2>Transação</h2>
+          <h2>Detalhes da transação</h2>
 
           <p>
-            <strong>ID:</strong> {createdTransaction.id}
+            <strong>ID:</strong> {selectedTransaction.id}
           </p>
 
-          <p>
-            <strong>Status:</strong> {currentStatus}
-          </p>
+          {isLoading && <p>Consultando transação...</p>}
+
+          {currentStatus && (
+            <p>
+              <strong>Status:</strong> {currentStatus}
+            </p>
+          )}
 
           {transaction && (
             <>
