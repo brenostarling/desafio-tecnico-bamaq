@@ -109,7 +109,7 @@ function App() {
   const isProcessing = currentStatus === 'PENDING' || currentStatus === 'PROCESSING';
 
   return (
-    <main className="min-h-svh bg-[radial-gradient(ellipse_at_top,_oklch(0.96_0.02_250),_oklch(0.98_0.005_240)_45%,_oklch(0.97_0.01_200))]">
+    <main className="min-h-svh bg-[radial-gradient(ellipse_at_top,oklch(0.96_0.02_250),oklch(0.98_0.005_240)_45%,oklch(0.97_0.01_200))]">
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-8 px-4 py-10 sm:px-6 lg:px-8">
         <header className="space-y-2">
           <p className="text-sm font-medium tracking-wide text-sky-800/70 uppercase">
